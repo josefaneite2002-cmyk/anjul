@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editar Mis Datos - EcoDrivers</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0d2c22 0%, #143d30 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 50px auto;
+            background: #f4f1ea;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #143d30 !important;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2rem;
+        }
+        .input-group {
+            margin-bottom: 25px;
+        }
+        label {
+            display: block;
+            color: #143d30 !important;
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-size: 1rem;
+        }
+        input {
+            width: 100%;
+            padding: 15px;
+            background: #ffffff !important;
+            color: #143d30 !important;
+            border: 2px solid rgba(20, 61, 48, 0.2);
+            border-radius: 12px;
+            font-size: 1.1rem;
+            -webkit-text-fill-color: #143d30 !important;
+        }
+        input:focus {
+            outline: none;
+            border-color: #c5a880;
+            background: #ffffff !important;
+        }
+        button {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(135deg, #be9e72, #9e7f55);
+            color: #143d30 !important;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+        .back-btn {
+            display: inline-block;
+            margin-bottom: 20px;
+            color: #143d30;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .back-btn:hover {
+            color: #c5a880;
+        }
+        small {
+            color: #666 !important;
+            display: block;
+            margin-top: 8px;
+            font-size: 0.9rem;
+        }
+        .success { background: #4CAF50; color: white !important; padding: 15px; border-radius: 10px; margin-bottom: 20px; }
+        .error { background: #f44336; color: white !important; padding: 15px; border-radius: 10px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.php" class="back-btn">← Volver</a>
+        <h1>✏️ Editar Mis Datos</h1>
+        <div id="mensaje"></div>
+        <form id="editForm">
+            <div class="input-group">
+                <label>Cédula</label>
+                <input type="text" id="cedula" required>
+            </div>
+            <div class="input-group">
+                <label>Nombre</label>
+                <input type="text" id="nombre" required>
+            </div>
+            <div class="input-group">
+                <label>Apellido</label>
+                <input type="text" id="apellido" required>
+            </div>
+            <div class="input-group">
+                <label>Correo</label>
+                <input type="email" id="correo" required>
+            </div>
+            <div class="input-group">
+                <label>Teléfono</label>
+                <input type="tel" id="telefono" required>
+            </div>
+            <div class="input-group">
+                <label>Cambiar contraseña (opcional)</label>
+                <input type="password" id="password" placeholder="Déjalo vacío si no quieres cambiarla">
+                <small>Mínimo 8 caracteres</small>
+            </div>
+            <button type="submit">💾 Guardar Cambios</button>
+        </form>
+    </div>
+
+    <script>
+        // Cargar datos
+        fetch('api/cuenta.php', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({accion: 'obtener'})
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.ok) {
+                document.getElementById('cedula').value = data.usuario.cedula || '';
+                document.getElementById('nombre').value = data.usuario.nombre;
+                document.getElementById('apellido').value = data.usuario.apellido;
+                document.getElementById('correo').value = data.usuario.correo;
+                document.getElementById('telefono').value = data.usuario.telefono || '';
+            } else {
+                document.getElementById('mensaje').innerHTML = '<div class="error">' + data.mensaje + '</div>';
+            }
+        })
+        .catch(err => {
+            document.getElementById('mensaje').innerHTML = '<div class="error">Error al cargar datos</div>';
+        });
+
+        // Guardar
+        document.getElementById('editForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const data = {
+                accion: 'actualizar',
+                cedula: document.getElementById('cedula').value,
+                nombre: document.getElementById('nombre').value,
+                apellido: document.getElementById('apellido').value,
+                correo: document.getElementById('correo').value,
+                telefono: document.getElementById('telefono').value,
+                password: document.getElementById('password').value
+            };
+            
+            if (data.password && data.password.length < 8) {
+                document.getElementById('mensaje').innerHTML = '<div class="error">La contraseña debe tener al menos 8 caracteres</div>';
+                return;
+            }
+            
+            if (!data.password) delete data.password;
+            
+            fetch('api/cuenta.php', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            })
+            .then(r => r.json())
+            .then(result => {
+                if (result.ok) {
+                    document.getElementById('mensaje').innerHTML = '<div class="success">' + result.mensaje + '</div>';
+                    setTimeout(() => window.location.href = 'index.php', 2000);
+                } else {
+                    document.getElementById('mensaje').innerHTML = '<div class="error">' + result.mensaje + '</div>';
+                }
+            })
+            .catch(() => {
+                document.getElementById('mensaje').innerHTML = '<div class="error">Error al guardar</div>';
+            });
+        });
+    </script>
+</body>
+</html>

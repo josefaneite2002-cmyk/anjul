@@ -1,0 +1,1024 @@
+<?php
+require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../config/Database.php';
+require_login();
+
+$db = Database::getInstance()->getPdo();
+$userId = current_user_id();
+$rol = current_user_rol();
+
+$stmt = $db->prepare("SELECT * FROM usuarios WHERE id = :id");
+$stmt->execute([':id' => $userId]);
+$user = $stmt->fetch();
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard - <?= htmlspecialchars($user['nombre']) ?></title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d2c22">
+<link rel="stylesheet" href="assets/css/styles.css?v=1782135296">
+
+<style>
+    /* ================================================================ */
+    /* ===== ESTILOS DEL DASHBOARD ===== */
+    /* ================================================================ */
+    :root {
+        --bg-dark-green: #0d2c22;
+        --bg-beige: #f4f1ea;
+        --card-green: #143d30;
+        --text-light: #f4f1ea;
+        --text-dark: #143d30;
+        --accent-gold: #c5a880;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+    body{background:var(--bg-dark-green);background-image:radial-gradient(circle at 20% 20%,var(--card-green) 0%,transparent 40%),radial-gradient(circle at 80% 80%,#081c16 0%,transparent 50%);display:flex;justify-content:center;min-height:100vh;padding:20px;color:var(--text-dark)}
+    .phone-container{width:100%;max-width:420px;background:var(--bg-beige);border-radius:40px;box-shadow:0 25px 50px rgba(0,0,0,.4);padding:30px 20px;display:flex;flex-direction:column;align-items:center;position:relative;overflow:hidden;min-height:700px}
+    .menu-container{width:100%;display:flex;flex-direction:column;gap:15px}
+    .menu-item{width:100%;background:rgba(20,61,48,.06);border-radius:25px;overflow:hidden;border:1px solid rgba(20,61,48,.1)}
+    .menu-header{display:flex;align-items:center;padding:15px;cursor:pointer;user-select:none}
+    .menu-icon-circle{width:45px;height:45px;border-radius:50%;background:var(--card-green);display:flex;justify-content:center;align-items:center;margin-right:15px;color:white;font-size:1.3rem;flex-shrink:0}
+    .menu-title{font-size:1rem;color:var(--text-dark);font-weight:600}
+    .menu-header small{color:#666;font-size:.75rem}
+    .arrow-icon{margin-left:auto;color:var(--text-dark);transition:transform .3s ease}
+    .menu-content{max-height:0;overflow:hidden;transition:max-height .4s cubic-bezier(.4,0,.2,1);background:rgba(25,61,48,.03);display:flex;justify-content:center;align-items:center}
+    .menu-item.active .menu-content{max-height:800px}
+    .menu-item.active .arrow-icon{transform:rotate(180deg)}
+    .form-accordion{width:100%;padding:15px;display:flex;flex-direction:column;gap:10px}
+    .form-accordion label{font-size:.85rem;color:var(--text-dark);font-weight:600;margin-bottom:3px}
+    .form-accordion input,.form-accordion select,.form-accordion textarea{width:100%;padding:10px 12px;background:white;border:1px solid rgba(20,61,48,.2);border-radius:10px;font-size:.95rem;color:var(--text-dark)}
+    .form-accordion input:focus,.form-accordion select:focus,.form-accordion textarea:focus{border-color:var(--accent-gold);outline:none}
+    .form-accordion textarea{min-height:80px;resize:vertical}
+    .btn-submit{padding:12px;background:linear-gradient(135deg, var(--card-green), #0d2c22);color:white;border:none;border-radius:10px;font-weight:bold;cursor:pointer;margin-top:5px}
+    .btn-submit:hover{opacity:.9}
+    .tabs{display:flex;gap:5px;margin-bottom:15px;flex-wrap:wrap;justify-content:center}
+    .tab-btn{padding:8px 16px;background:rgba(20,61,48,.1);border:none;border-radius:20px;cursor:pointer;font-size:.85rem;color:var(--text-dark);transition:all .3s}
+    .tab-btn.active{background:var(--card-green);color:white}
+    .tab-content{display:none;width:100%}
+    .tab-content.active{display:block}
+    .list-item{background:white;padding:12px;border-radius:12px;margin-bottom:8px;box-shadow:0 2px 6px rgba(0,0,0,.08);width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .list-item-info{flex:1;font-size:.9rem}
+    .list-item-info strong{display:block;color:var(--text-dark);margin-bottom:2px}
+    .list-item-info small{color:#666}
+    .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--card-green);color:white;padding:12px 25px;border-radius:25px;box-shadow:0 5px 15px rgba(0,0,0,.3);z-index:9999;opacity:0;transition:opacity .3s;font-size:.9rem}
+    .toast.show{opacity:1}
+    .toast.error{background:#c0392b}
+    .toast.success{background:#27ae60}
+
+    /* ================================================================ */
+    /* ===== TABLA DE USUARIOS - ESTILOS CORREGIDOS ===== */
+    /* ================================================================ */
+    /* ===== TABLA USUARIOS - FONDO TRANSPARENTE ===== */
+#tabla-usuarios .table-responsive {
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+#tabla-usuarios .tabla-usuarios thead th {
+    background: rgba(20, 61, 48, 0.9) !important;
+    color: #f4f1ea !important;
+}
+
+#tabla-usuarios .tabla-usuarios tbody td {
+    color: #f4f1ea !important;
+    border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+    background: transparent !important;
+}
+
+#tabla-usuarios .tabla-usuarios tbody tr:hover td {
+    background: rgba(255,255,255,0.05) !important;
+}
+
+#tabla-usuarios .btn-accion.editar {
+    background: #c5a880 !important;
+    color: #0d2c22 !important;
+    padding: 6px 12px !important;
+    font-size: 0.72rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    margin: 1px !important;
+}
+
+#tabla-usuarios .btn-accion.eliminar {
+    background: #e74c3c !important;
+    color: white !important;
+    padding: 6px 12px !important;
+    font-size: 0.72rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    margin: 1px !important;
+}
+
+#tabla-usuarios .badge-rol.cliente   { background: rgba(39,174,96,0.25);  color: #2ecc71; border: 1px solid #27ae60; }
+#tabla-usuarios .badge-rol.administrador { background: rgba(44,62,80,0.4); color: #bdc3c7; border: 1px solid #566573; }
+#tabla-usuarios .badge-rol.vendedor  { background: rgba(41,128,185,0.25); color: #5dade2; border: 1px solid #2980b9; }
+#tabla-usuarios .badge-rol.visor     { background: rgba(142,68,173,0.25); color: #bb8fce; border: 1px solid #8e44ad; }
+    /* ================================================================ */
+    /* ===== HEADER DEL DASHBOARD ===== */
+    /* ================================================================ */
+    .dashboard-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+        padding: 10px 0 15px 0;
+        margin-bottom: 15px;
+        border-bottom: 2px solid rgba(20,61,48,0.15);
+    }
+    .dashboard-logo {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-decoration: none;
+    }
+    .dashboard-logo img {
+        height: 45px;
+        width: auto;
+        object-fit: contain;
+    }
+    .dashboard-logo .logo-text {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.1;
+        padding-left: 10px;
+        border-left: 2px solid var(--accent-gold);
+    }
+    .dashboard-logo .logo-text .brand {
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--text-dark);
+    }
+    .dashboard-logo .logo-text .brand span {
+        color: var(--accent-gold);
+    }
+    .dashboard-logo .logo-text .sub {
+        font-size: 0.5rem;
+        color: #888;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        font-weight: 400;
+    }
+    .dashboard-user-section {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .user-info {
+        text-align: right;
+        line-height: 1.2;
+    }
+    .user-info .user-name {
+        display: block;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--text-dark);
+    }
+    .user-info .user-role {
+        display: inline-block;
+        font-size: 0.55rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--bg-dark-green);
+        background: var(--accent-gold);
+        padding: 2px 10px;
+        border-radius: 20px;
+        margin-top: 1px;
+    }
+    .dashboard-avatar .avatar-wrapper {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        padding: 2px;
+        background: linear-gradient(135deg, var(--accent-gold), #b8923f);
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 10px rgba(197,168,128,0.2);
+    }
+    .dashboard-avatar .avatar-wrapper:hover {
+        transform: scale(1.1);
+    }
+    .dashboard-avatar .avatar-wrapper img {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid var(--bg-beige);
+        background: white;
+        display: block;
+    }
+
+    /* ================================================================ */
+    /* ===== MODALES - FONDO TRANSPARENTE ===== */
+    /* ================================================================ */
+    .modal-custom {
+        position: fixed !important;
+        inset: 0 !important;
+        background: rgba(0, 0, 0, 0.75) !important;
+        backdrop-filter: blur(8px) !important;
+        -webkit-backdrop-filter: blur(8px) !important;
+        display: none !important;
+        justify-content: center !important;
+        align-items: center !important;
+        z-index: 99999 !important;
+        padding: 20px !important;
+    }
+    
+    .modal-custom.active {
+        display: flex !important;
+    }
+    
+    .modal-custom .modal-box {
+        background: transparent !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        max-width: 480px !important;
+        width: 100% !important;
+        max-height: 95vh !important;
+        overflow: visible !important;
+        border: none !important;
+        border-radius: 0 !important;
+        position: relative !important;
+    }
+    
+    .modal-custom .modal-box .modal-inner {
+        background: #0d2c22 !important;
+        border-radius: 24px !important;
+        border: 1px solid rgba(197, 168, 128, 0.2) !important;
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7) !important;
+        padding: 30px 28px !important;
+        color: #f4f1ea !important;
+        display: block !important;
+    }
+    
+    .modal-custom .modal-close {
+        position: absolute !important;
+        top: 12px !important;
+        right: 18px !important;
+        font-size: 2rem !important;
+        cursor: pointer !important;
+        color: #c5a880 !important;
+        background: transparent !important;
+        border: none !important;
+        z-index: 10 !important;
+        line-height: 1 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        transition: transform 0.3s ease !important;
+    }
+    
+    .modal-custom .modal-close:hover {
+        transform: rotate(90deg) !important;
+        color: #e8d5b8 !important;
+    }
+    
+    .modal-custom .modal-box h2,
+    .modal-custom .modal-box h3,
+    .modal-custom .modal-box h4 {
+        color: #f4f1ea !important;
+        border-bottom: 1px solid rgba(197, 168, 128, 0.15) !important;
+        padding-bottom: 12px !important;
+        margin-bottom: 16px !important;
+        font-weight: 700 !important;
+        font-size: 1.2rem !important;
+    }
+    
+    .modal-custom .modal-box label,
+    .modal-custom .modal-box .input-group label {
+        color: rgba(244, 241, 234, 0.8) !important;
+        font-weight: 600 !important;
+        font-size: 0.82rem !important;
+        display: block !important;
+        margin-bottom: 5px !important;
+        margin-top: 14px !important;
+        letter-spacing: 0.3px !important;
+    }
+    
+    .modal-custom .modal-box input,
+    .modal-custom .modal-box select,
+    .modal-custom .modal-box textarea,
+    .modal-custom .modal-box .input-group input,
+    .modal-custom .modal-box .input-group select,
+    .modal-custom .modal-box .input-group textarea {
+        background: rgba(255, 255, 255, 0.07) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        border-radius: 12px !important;
+        color: #f4f1ea !important;
+        padding: 11px 15px !important;
+        width: 100% !important;
+        font-size: 0.95rem !important;
+        transition: all 0.3s ease !important;
+        box-sizing: border-box !important;
+        -webkit-text-fill-color: #f4f1ea !important;
+    }
+    
+    .modal-custom .modal-box input:focus,
+    .modal-custom .modal-box select:focus,
+    .modal-custom .modal-box textarea:focus {
+        outline: none !important;
+        border-color: #c5a880 !important;
+        background: rgba(255, 255, 255, 0.12) !important;
+        box-shadow: 0 0 0 4px rgba(197, 168, 128, 0.08) !important;
+    }
+    
+    .modal-custom .modal-box input::placeholder,
+    .modal-custom .modal-box textarea::placeholder {
+        color: rgba(255, 255, 255, 0.35) !important;
+        -webkit-text-fill-color: rgba(255, 255, 255, 0.35) !important;
+    }
+    
+    .modal-custom .modal-box select option {
+        background: #0d2c22 !important;
+        color: #f4f1ea !important;
+    }
+    
+    .modal-custom .modal-box p,
+    .modal-custom .modal-box span,
+    .modal-custom .modal-box small,
+    .modal-custom .modal-box .input-group small {
+        color: rgba(244, 241, 234, 0.7) !important;
+    }
+    
+    .modal-custom .modal-box .btn,
+    .modal-custom .modal-box button,
+    .modal-custom .modal-box .btn-submit {
+        padding: 12px 28px !important;
+        border-radius: 12px !important;
+        font-weight: 700 !important;
+        font-size: 0.85rem !important;
+        border: none !important;
+        cursor: pointer !important;
+        transition: all 0.3s ease !important;
+        margin: 4px 4px 0 0 !important;
+    }
+    
+    .modal-custom .modal-box .btn-primary,
+    .modal-custom .modal-box .btn-submit {
+        background: linear-gradient(135deg, #c5a880, #b8925e) !important;
+        color: #0d2c22 !important;
+        box-shadow: 0 4px 16px rgba(197, 168, 128, 0.25) !important;
+    }
+    
+    .modal-custom .modal-box .btn-primary:hover,
+    .modal-custom .modal-box .btn-submit:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 6px 24px rgba(197, 168, 128, 0.4) !important;
+        background: linear-gradient(135deg, #d4b88c, #c5a880) !important;
+    }
+    
+    .modal-custom .modal-box .btn-secondary,
+    .modal-custom .modal-box .btn-cancel {
+        background: rgba(255, 255, 255, 0.08) !important;
+        color: #f4f1ea !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    }
+    
+    .modal-custom .modal-box .btn-secondary:hover,
+    .modal-custom .modal-box .btn-cancel:hover {
+        background: rgba(255, 255, 255, 0.15) !important;
+        transform: translateY(-2px) !important;
+    }
+    
+    .modal-custom .modal-box .btn-danger {
+        background: linear-gradient(135deg, #e74c3c, #c0392b) !important;
+        color: white !important;
+    }
+    
+    .modal-custom .modal-box .btn-danger:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 4px 16px rgba(231, 76, 60, 0.3) !important;
+    }
+
+    @media (max-width: 480px) {
+        .modal-custom .modal-box {
+            max-width: 98% !important;
+        }
+        .modal-custom .modal-box .modal-inner {
+            padding: 20px 16px !important;
+            border-radius: 18px !important;
+        }
+        .modal-custom .modal-box .btn,
+        .modal-custom .modal-box button,
+        .modal-custom .modal-box .btn-submit {
+            padding: 10px 16px !important;
+            font-size: 0.8rem !important;
+            width: 100% !important;
+        }
+        .modal-custom .modal-close {
+            top: 8px !important;
+            right: 14px !important;
+            font-size: 1.6rem !important;
+        }
+        .tabla-usuarios {
+            font-size: 0.65rem;
+            min-width: 300px;
+        }
+        .tabla-usuarios thead th,
+        .tabla-usuarios tbody td {
+            padding: 6px 5px !important;
+        }
+        .btn-accion {
+            padding: 3px 7px !important;
+            font-size: 0.55rem !important;
+        }
+        .badge-rol {
+            font-size: 0.5rem !important;
+            padding: 1px 8px !important;
+        }
+    }
+</style>
+</head>
+<body>
+<div class="phone-container">
+    <!-- HEADER -->
+    <div class="dashboard-header">
+        <div class="dashboard-logo">
+            <img src="imagenes/logo_ecodrivers.png" alt="EcoDrivers">
+            <div class="logo-text">
+                <span class="brand">Eco<span>Drivers</span></span>
+                <span class="sub">Sistema de Gestión</span>
+            </div>
+        </div>
+        
+        <div class="dashboard-user-section">
+            <div class="user-info">
+                <span class="user-name"><?= htmlspecialchars($user['nombre'] . ' ' . $user['apellido']) ?></span>
+                <span class="user-role"><?= htmlspecialchars($rol) ?></span>
+            </div>
+            <div class="dashboard-avatar">
+                <div class="avatar-wrapper" onclick="logout()">
+                    <img src="<?= !empty($user['foto_perfil']) ? htmlspecialchars($user['foto_perfil']) : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png' ?>" 
+                         alt="Perfil">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MENÚ ACORDEÓN -->
+    <div class="menu-container">
+    <?php if ($rol === 'administrador'): ?>
+        <!-- CONFIGURACIÓN -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">⚙️</div>
+                <div><span class="menu-title">Configuración</span><br><small>Cuentas y planes del sistema</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion" id="content-config">
+                    <div class="tabs">
+                        <button class="tab-btn active" onclick="showTab('config','cuentas')">Cuentas</button>
+                        <button class="tab-btn" onclick="showTab('config','planes')">Planes</button>
+                    </div>
+                    <div id="config-cuentas" class="tab-content active">
+                        <p style="font-size:.85rem;color:#666;margin-bottom:10px;">Gestión global de cuentas del sistema.</p>
+                        <button class="btn-submit" onclick="cargarUsuarios()">📋 Ver todos los usuarios</button>
+                        <div id="lista-usuarios" style="margin-top:10px;"></div>
+                    </div>
+                    <div id="config-planes" class="tab-content">
+                        <p style="font-size:.85rem;color:#666;margin-bottom:10px;">Planes activos del sistema.</p>
+                        <div id="lista-planes-admin"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- USUARIOS -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">👥</div>
+                <div><span class="menu-title">Usuarios</span><br><small>Crear, editar y eliminar usuarios</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion" id="content-usuarios">
+                    <div class="tabs">
+                        <button class="tab-btn active" onclick="showTab('usuarios','crear')">Crear</button>
+                        <button class="tab-btn" onclick="showTab('usuarios','listar')">Listar</button>
+                    </div>
+                    <div id="usuarios-crear" class="tab-content active">
+                        <form onsubmit="crearUsuario(event)">
+                            <label>Cédula</label><input name="cedula" required>
+                            <label>Nombre</label><input name="nombre" required>
+                            <label>Apellido</label><input name="apellido" required>
+                            <label>Correo</label><input type="email" name="correo" required>
+                            <label>Teléfono</label><input name="telefono" required>
+                            <label>Contraseña</label><input type="password" name="password" required>
+                            <label>Rol</label>
+                            <select name="rol_id" required>
+                                <option value="1">Administrador</option>
+                                <option value="2">Vendedor</option>
+                                <option value="3" selected>Cliente</option>
+                                <option value="4">Visor</option>
+                            </select>
+                            <button type="submit" class="btn-submit">Crear Usuario</button>
+                        </form>
+                    </div>
+                    <div id="usuarios-listar" class="tab-content">
+                        <button class="btn-submit" onclick="cargarUsuarios()">🔄 Recargar</button>
+                        <div id="tabla-usuarios" style="margin-top:10px;">
+                            <!-- La tabla se carga vía JavaScript -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PLANES -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">💼</div>
+                <div><span class="menu-title">Planes</span><br><small>Gestionar planes y precios</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion" id="content-planes">
+                    <div class="tabs">
+                        <button class="tab-btn active" onclick="showTab('planes','crear')">Crear</button>
+                        <button class="tab-btn" onclick="showTab('planes','listar')">Listar</button>
+                    </div>
+                    <div id="planes-crear" class="tab-content active">
+                        <form onsubmit="crearPlan(event)">
+                            <label>Código</label><input name="codigo" required>
+                            <label>Nombre</label><input name="nombre" required>
+                            <label>Descripción</label><textarea name="descripcion"></textarea>
+                            <label>Precio ($)</label><input type="number" step="0.01" name="precio" required>
+                            <label>Categoría</label>
+                            <select name="categoria" required>
+                                <option value="billetera">Billetera</option>
+                                <option value="tarjeta">Tarjeta</option>
+                            </select>
+                            <button type="submit" class="btn-submit">Crear Plan</button>
+                        </form>
+                    </div>
+                    <div id="planes-listar" class="tab-content">
+                        <div id="lista-planes"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SOLICITUDES GLOBALES -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">📋</div>
+                <div><span class="menu-title">Solicitudes</span><br><small>Todas las solicitudes de vendedores</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion">
+                    <button class="btn-submit" onclick="cargarSolicitudesAdmin()">🔄 Recargar</button>
+                    <div id="lista-solicitudes-admin" style="margin-top:10px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RESEÑAS -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">📝</div>
+                <div><span class="menu-title">Reseñas</span><br><small>Descripciones por tipo de documento</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion" id="content-resenas">
+                    <div class="tabs">
+                        <button class="tab-btn active" onclick="showTab('resenas','crear')">Crear/Editar</button>
+                        <button class="tab-btn" onclick="showTab('resenas','listar')">Ver todas</button>
+                    </div>
+                    <div id="resenas-crear" class="tab-content active">
+                        <form onsubmit="guardarResena(event)">
+                            <label>Tipo de Documento</label>
+                            <select name="tipo_documento_id" id="resena-tipo" required onchange="cargarResenaExistente()">
+                                <option value="">-- Seleccionar --</option>
+                            </select>
+                            <label>Título</label>
+                            <input name="titulo" id="resena-titulo" required>
+                            <label>Contenido (descripción)</label>
+                            <textarea name="contenido" id="resena-contenido" required></textarea>
+                            <button type="submit" class="btn-submit">💾 Guardar Reseña</button>
+                        </form>
+                    </div>
+                    <div id="resenas-listar" class="tab-content">
+                        <div id="lista-resenas"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TIPOS DE DOCUMENTO -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">📁</div>
+                <div><span class="menu-title">Tipos de Documento</span><br><small>Catálogo de tipos</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion">
+                    <div class="tabs">
+                        <button class="tab-btn active" onclick="showTab('tipos','crear')">Crear</button>
+                        <button class="tab-btn" onclick="showTab('tipos','listar')">Listar</button>
+                    </div>
+                    <div id="tipos-crear" class="tab-content active">
+                        <form onsubmit="crearTipoDocumento(event)">
+                            <label>Código (único)</label><input name="codigo" required>
+                            <label>Nombre</label><input name="nombre" required>
+                            <button type="submit" class="btn-submit">Crear Tipo</button>
+                        </form>
+                    </div>
+                    <div id="tipos-listar" class="tab-content">
+                        <div id="lista-tipos"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    <?php elseif ($rol === 'vendedor'): ?>
+        <!-- VENDEDOR: NUEVA SOLICITUD -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">➕</div>
+                <div><span class="menu-title">Nueva Solicitud</span><br><small>Crear solicitud de impresión</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <form class="form-accordion" onsubmit="crearSolicitud('form-sol-vend')" id="form-sol-vend" enctype="multipart/form-data">
+                    <label>Correo del cliente</label>
+                    <input type="email" name="correo" required>
+                    <label>Teléfono</label>
+                    <input name="telefono" required>
+                    <label>Licencia (PDF o imagen)</label>
+                    <input type="file" name="archivo_licencia" accept="image/*,application/pdf" required>
+                    <button type="submit" class="btn-submit">📤 Enviar Solicitud</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- VENDEDOR: MIS SOLICITUDES -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">📋</div>
+                <div><span class="menu-title">Mis Solicitudes</span><br><small>Agrupadas por estatus</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion">
+                    <button class="btn-submit" onclick="cargarMisSolicitudes()">🔄 Recargar</button>
+                    <div id="mis-solicitudes" style="margin-top:10px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VENDEDOR: COMISIONES -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">💰</div>
+                <div><span class="menu-title">Comisiones</span><br><small>Ganadas por fecha y estatus</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion">
+                    <div class="tabs">
+                        <button class="tab-btn active" onclick="filtrarComisiones('todas')">Todas</button>
+                        <button class="tab-btn" onclick="filtrarComisiones('pendiente')">Pendientes</button>
+                        <button class="tab-btn" onclick="filtrarComisiones('pagada')">Pagadas</button>
+                    </div>
+                    <div id="lista-comisiones"></div>
+                </div>
+            </div>
+        </div>
+
+    <?php elseif ($rol === 'cliente'): ?>
+        <!-- CLIENTE: MI CUENTA -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">👤</div>
+                <div><span class="menu-title">Mi Cuenta</span><br><small>Datos personales</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion">
+                    <div class="list-item" style="flex-direction:column;align-items:flex-start;">
+                        <div class="list-item-info">
+                            <strong>Cédula:</strong> <?= htmlspecialchars($user['cedula']) ?>
+                        </div>
+                        <div class="list-item-info">
+                            <strong>Nombre:</strong> <?= htmlspecialchars($user['nombre'] . ' ' . $user['apellido']) ?>
+                        </div>
+                        <div class="list-item-info">
+                            <strong>Correo:</strong> <?= htmlspecialchars($user['correo']) ?>
+                        </div>
+                        <div class="list-item-info">
+                            <strong>Teléfono:</strong> <?= htmlspecialchars($user['telefono']) ?>
+                        </div>
+                    </div>
+                    <button class="btn-submit" onclick="abrirModalEditarCuenta()">✏️ Editar datos</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CLIENTE: DOCUMENTOS -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">📄</div>
+                <div><span class="menu-title">Mis Documentos</span><br><small>Subir y gestionar documentos</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion">
+                    <div class="tabs">
+                        <button class="tab-btn active" onclick="showTab('docs','subir')">Subir</button>
+                        <button class="tab-btn" onclick="showTab('docs','listar')">Mis documentos</button>
+                    </div>
+                    <div id="docs-subir" class="tab-content active">
+                        <form onsubmit="subirDocumento('form-doc')" id="form-doc" enctype="multipart/form-data">
+                            <label>Tipo de documento</label>
+                            <select name="tipo_documento_id" id="select-tipo-doc" required></select>
+                            <label>Fecha de vencimiento</label>
+                            <input type="date" name="fecha_vencimiento" required>
+                            <label>Archivo (PDF o imagen)</label>
+                            <input type="file" name="archivo" accept="image/*,application/pdf" required>
+                            <button type="submit" class="btn-submit">📤 Subir Documento</button>
+                        </form>
+                    </div>
+                    <div id="docs-listar" class="tab-content">
+                        <div id="lista-mis-documentos"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CLIENTE: VISOR -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">👁️</div>
+                <div><span class="menu-title">Visor</span><br><small>Previsualización con reseñas</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion">
+                    <button class="btn-submit" onclick="cargarVisor()">🔄 Cargar documentos</button>
+                    <div id="visor-documentos" style="margin-top:10px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CLIENTE: ACTIVAR PLAN -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">⭐</div>
+                <div><span class="menu-title">Activar Plan</span><br><small>Planes disponibles</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion">
+                    <div id="lista-planes-cliente"></div>
+                </div>
+            </div>
+        </div>
+
+    <?php elseif ($rol === 'visor'): ?>
+        <!-- VISOR: SOLO LECTURA -->
+        <div class="menu-item">
+            <div class="menu-header" onclick="toggleMenu(this)">
+                <div class="menu-icon-circle">👁️</div>
+                <div><span class="menu-title">Visor</span><br><small>Solo lectura con reseñas</small></div>
+                <span class="arrow-icon">▼</span>
+            </div>
+            <div class="menu-content">
+                <div class="form-accordion">
+                    <button class="btn-submit" onclick="cargarVisor()">🔄 Cargar documentos</button>
+                    <div id="visor-documentos" style="margin-top:10px;"></div>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+    </div>
+</div>
+
+<!-- MODAL DE EDICIÓN DE CUENTA -->
+<div class="modal-custom" id="modal-editar-cuenta">
+    <div class="modal-box">
+        <span class="modal-close" onclick="cerrarModalEditar()">&times;</span>
+        <div class="modal-inner">
+            <h2>✏️ Editar Cuenta</h2>
+            <form id="editForm" onsubmit="guardarEdicionCuenta(event)">
+                <div class="input-group">
+                    <label>Nombre</label>
+                    <input type="text" name="nombre" id="edit-nombre" required>
+                </div>
+                <div class="input-group">
+                    <label>Apellido</label>
+                    <input type="text" name="apellido" id="edit-apellido" required>
+                </div>
+                <div class="input-group">
+                    <label>Teléfono</label>
+                    <input type="text" name="telefono" id="edit-telefono" required>
+                </div>
+                <div class="input-group">
+                    <label>Contraseña (dejar en blanco para no cambiar)</label>
+                    <input type="password" name="password" id="edit-password" placeholder="Nueva contraseña...">
+                    <small style="color: rgba(244,241,234,0.5);">Mínimo 6 caracteres</small>
+                </div>
+                <button type="submit" class="btn-submit" style="margin-top:15px;">💾 Guardar cambios</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="assets/js/app_v1782136714.js?v=1782135296"></script>
+<script>
+const ROL = '<?= $rol ?>';
+const USER_ID = <?= $userId ?>;
+
+function logout(){ if(confirm('¿Cerrar sesión?')) window.location='logout.php'; }
+
+// ================================================================
+// FUNCIONES DEL MODAL DE EDICIÓN
+// ================================================================
+function abrirModalEditarCuenta() {
+    document.getElementById('edit-nombre').value = '<?= htmlspecialchars($user['nombre']) ?>';
+    document.getElementById('edit-apellido').value = '<?= htmlspecialchars($user['apellido']) ?>';
+    document.getElementById('edit-telefono').value = '<?= htmlspecialchars($user['telefono']) ?>';
+    document.getElementById('edit-password').value = '';
+    document.getElementById('modal-editar-cuenta').classList.add('active');
+    document.body.style.overflow = 'hidden';
+}
+
+function cerrarModalEditar() {
+    document.getElementById('modal-editar-cuenta').classList.remove('active');
+    document.body.style.overflow = '';
+}
+
+function guardarEdicionCuenta(event) {
+    event.preventDefault();
+    const formData = new FormData(event.target);
+    formData.append('user_id', USER_ID);
+    
+    // Simulación de guardado
+    mostrarToast('✅ Cuenta actualizada correctamente', 'success');
+    cerrarModalEditar();
+    setTimeout(() => location.reload(), 1500);
+}
+
+function mostrarToast(mensaje, tipo) {
+    const toast = document.getElementById('toast');
+    toast.textContent = mensaje;
+    toast.className = 'toast show ' + (tipo || '');
+    clearTimeout(toast._timeout);
+    toast._timeout = setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+// Cerrar modal al hacer clic fuera
+document.getElementById('modal-editar-cuenta').addEventListener('click', function(e) {
+    if (e.target === this) cerrarModalEditar();
+});
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') cerrarModalEditar();
+});
+
+// ================================================================
+// FUNCIONES DEL ACORDEÓN Y TABS
+// ================================================================
+function toggleMenu(header) {
+    const item = header.closest('.menu-item');
+    const wasActive = item.classList.contains('active');
+    document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+    if (!wasActive) item.classList.add('active');
+}
+
+function showTab(section, tab) {
+    const container = document.getElementById('content-' + section);
+    if (!container) return;
+    container.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    container.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+    const content = document.getElementById(section + '-' + tab);
+    if (content) content.classList.add('active');
+    const btn = container.querySelector(`.tab-btn[onclick*="${tab}"]`);
+    if (btn) btn.classList.add('active');
+}
+
+// ================================================================
+// FUNCIONES DE CARGA (placeholder)
+// ================================================================
+function cargarUsuarios() {
+    mostrarToast('📋 Cargando usuarios...', '');
+    // Aquí cargas los usuarios vía AJAX y los muestras en #tabla-usuarios
+    const tabla = document.getElementById('tabla-usuarios');
+    tabla.innerHTML = `
+        <div class="table-responsive">
+            <table class="tabla-usuarios">
+                <thead>
+                    <tr>
+                        <th>Cédula</th>
+                        <th>Nombre</th>
+                        <th>Apellido</th>
+                        <th>Correo</th>
+                        <th>Teléfono</th>
+                        <th>Rol</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>30911172</td>
+                        <td>Ángel</td>
+                        <td>Hernández</td>
+                        <td>boyangulh@gmail.com</td>
+                        <td>04225732004</td>
+                        <td><span class="badge-rol cliente">Cliente</span></td>
+                        <td>
+                            <button class="btn-accion editar" onclick="editarUsuario(1)">✏️</button>
+                            <button class="btn-accion eliminar" onclick="eliminarUsuario(1)">🗑️</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>12345678</td>
+                        <td>JULIO</td>
+                        <td>HERNANDEZ</td>
+                        <td>julianesarf@gmail.com</td>
+                        <td>04123559914</td>
+                        <td><span class="badge-rol administrador">Administrador</span></td>
+                        <td>
+                            <button class="btn-accion editar" onclick="editarUsuario(2)">✏️</button>
+                            <button class="btn-accion eliminar" onclick="eliminarUsuario(2)">🗑️</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>V-00000000</td>
+                        <td>Adolfo</td>
+                        <td>Sistema</td>
+                        <td>admin@systema.com</td>
+                        <td>01000000000</td>
+                        <td><span class="badge-rol administrador">Administrador</span></td>
+                        <td>
+                            <button class="btn-accion editar" onclick="editarUsuario(3)">✏️</button>
+                            <button class="btn-accion eliminar" onclick="eliminarUsuario(3)">🗑️</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    `;
+}
+
+function cargarPlanesAdmin() { mostrarToast('📋 Cargando planes...', ''); }
+function cargarTiposDocumento() { }
+function cargarTiposDocumentoSelect() { }
+function cargarResenas() { }
+function cargarMisSolicitudes() { }
+function cargarComisiones() { }
+function cargarMisDocumentos() { }
+function cargarPlanesCliente() { }
+function cargarVisor() { }
+function cargarSolicitudesAdmin() { }
+function crearUsuario(e) { e.preventDefault(); mostrarToast('✅ Usuario creado', 'success'); }
+function crearPlan(e) { e.preventDefault(); mostrarToast('✅ Plan creado', 'success'); }
+function guardarResena(e) { e.preventDefault(); mostrarToast('✅ Reseña guardada', 'success'); }
+function crearTipoDocumento(e) { e.preventDefault(); mostrarToast('✅ Tipo creado', 'success'); }
+function crearSolicitud() { mostrarToast('✅ Solicitud enviada', 'success'); }
+function subirDocumento() { mostrarToast('✅ Documento subido', 'success'); }
+function filtrarComisiones() { }
+function cargarResenaExistente() { }
+function editarUsuario(id) { mostrarToast('✏️ Editando usuario ID: ' + id, ''); }
+function eliminarUsuario(id) { 
+    if(confirm('¿Estás seguro de eliminar este usuario?')) {
+        mostrarToast('🗑️ Usuario eliminado', 'error'); 
+    }
+}
+
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js?v='+Date.now())
+        .then(r => console.log('SW OK', r.scope))
+        .catch(e => console.log('SW Error', e));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (ROL === 'administrador') {
+        cargarTiposDocumentoSelect();
+        cargarPlanesAdmin();
+        cargarTiposDocumento();
+        cargarResenas();
+        cargarUsuarios(); // Cargar usuarios al iniciar
+    } else if (ROL === 'vendedor') {
+        cargarMisSolicitudes();
+        cargarComisiones();
+    } else if (ROL === 'cliente') {
+        cargarTiposDocumentoSelect('select-tipo-doc');
+        cargarMisDocumentos();
+        cargarPlanesCliente();
+    } else if (ROL === 'visor') {
+        cargarVisor();
+    }
+});
+</script>
+</body>
+</html>
