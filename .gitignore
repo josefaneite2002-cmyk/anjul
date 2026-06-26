@@ -1,0 +1,7 @@
+/vendor/
+/node_modules/
+/public/uploads/
+/logs/
+/tmp/
+.env
+*.log
